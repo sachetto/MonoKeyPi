@@ -5,10 +5,14 @@
 #include <unistd.h>
 
 #include "keycodes.h"
+#include "digital_io.h"
 
-int sentLetter(int fd, unsigned char value)
+static button_st button1 = {0};
+
+int sentLetter(int fd, unsigned char value, unsigned char modifier)
 {
     unsigned char report[8] = {0}; 
+    report[0] = modifier;
     report[2] = value;
 
     if (write(fd, report, sizeof(report)) < 0) {
@@ -18,7 +22,7 @@ int sentLetter(int fd, unsigned char value)
     }
 
     // Small delay to simulate key hold time
-    usleep(100000); // 100ms
+    usleep(10000); // 10ms
 
     // Release key (send all zero report)
     memset(report, 0, sizeof(report));
@@ -32,6 +36,10 @@ int main()
     int fd;
     const char *device = "/dev/hidg0";
 
+    printf("Start!!\n");
+
+    initDigitalInput(&button1, 17, 100); // GPIO17, debounce 100 cycles
+
     // Open the HID gadget device
     fd = open(device, O_RDWR);
     if (fd < 0) {
@@ -39,18 +47,22 @@ int main()
         return 1;
     }
 
-    // Small delay to switch to target window
-    usleep(5000000); // 5 seconds
-
-    sentLetter(fd, KC_A);
-    sentLetter(fd, KC_A);
-    sentLetter(fd, KC_A);
-    sentLetter(fd, KC_A);
-    sentLetter(fd, KC_A);
-    sentLetter(fd, KC_A);
-    sentLetter(fd, KC_A);
-    sentLetter(fd, KC_A);
-    sentLetter(fd, KC_ENTER);
+    while (1)
+    {
+        readDigitalInput(&button1);
+        if (getOneShotButtonPress(&button1))
+        {
+            sentLetter(fd, KC_A, 0);
+            sentLetter(fd, KC_B, 0);
+            sentLetter(fd, KC_C, 0x02);
+            sentLetter(fd, KC_D, 0);
+            sentLetter(fd, KC_E, 0);
+            sentLetter(fd, KC_F, 0);
+            sentLetter(fd, KC_G, 0);
+            sentLetter(fd, KC_H, 0);
+            sentLetter(fd, KC_ENTER, 0);
+        }
+    }
 
     close(fd);
     return 0;
