@@ -1,3 +1,4 @@
+#include <wiringPi.h> // Include WiringPi library!
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -5,6 +6,15 @@
 #include <unistd.h>
 
 #include "keycodes.h"
+
+typedef struct 
+{
+    int pin;
+    int state;
+    int last_state;
+}button_st;
+
+static button_st button1 = {17, LOW, LOW};
 
 int sentLetter(int fd, unsigned char value)
 {
@@ -39,18 +49,31 @@ int main()
         return 1;
     }
 
-    // Small delay to switch to target window
-    usleep(5000000); // 5 seconds
+    // Initialize WiringPi and set up the button pin
+    wiringPiSetupGpio();
+    pinMode(button1.pin, INPUT);
+    pullUpDnControl(button1.pin, PUD_DOWN);
 
-    sentLetter(fd, KC_A);
-    sentLetter(fd, KC_A);
-    sentLetter(fd, KC_A);
-    sentLetter(fd, KC_A);
-    sentLetter(fd, KC_A);
-    sentLetter(fd, KC_A);
-    sentLetter(fd, KC_A);
-    sentLetter(fd, KC_A);
-    sentLetter(fd, KC_ENTER);
+    while (1)
+    {
+        button1.state = digitalRead(button1.pin);
+
+        if (HIGH == button1.state && LOW == button1.last_state)
+        {
+            printf("PINO EM ALTO!\n");
+            button1.last_state = button1.state;
+
+            sentLetter(fd, KC_A);
+            sentLetter(fd, KC_A);
+            sentLetter(fd, KC_ENTER);
+        }
+        else if (LOW == button1.state && HIGH == button1.last_state)
+        {
+            printf("PINO EM BAIXO!\n");
+            button1.last_state = button1.state;
+        }
+    }
+
 
     close(fd);
     return 0;
